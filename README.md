@@ -16,6 +16,22 @@ browser: there is no server or database to install.
 
 This is a browser-only rewrite of the original Kotlin/Quarkus + Postgres + OR-Tools version.
 
+## Using it offline
+
+After one visit with an internet connection, the app works with no internet at all: the page,
+the solver and your data are all kept on the device. To get an app icon and its own window,
+install it:
+
+- **Chrome / Edge (Windows, Mac, Android):** the install icon in the address bar, or the menu →
+  *Install BrewCompSched*.
+- **Safari (Mac):** *File → Add to Dock*. **iPhone / iPad:** *Share → Add to Home Screen*.
+
+When a new version is published, the app downloads it in the background and shows *A new
+version is available*; choose **Reload** to switch. Your data is kept.
+
+Data is stored per browser and per device. Before a competition at a venue without internet,
+open the app on the laptop you will use (or **Open** a saved file there) while still online.
+
 ## Scheduling rules
 
 1. Every beer is judged at exactly one table.
@@ -67,11 +83,13 @@ src/
     solver.worker.ts  loads highs-js (WASM) in a Web Worker
     client.ts         promise API for the worker
   stores/data.ts      Pinia store: all app data, IndexedDB autosave, file save/open
+  pwa.ts              registers the service worker and offers updates
   storage/            IndexedDB and file save/open (File System Access API with download fallback)
   model/              data types, file parsing, demo data
   pages/              Competitions, People, Beers, Schedule
 tests/                vitest suite (ported from SchedulingServiceTest plus new cases)
 scripts/              one-off export from the old Postgres database
+build/offline.ts      Vite plugin: web app manifest, icons, and dist/sw.js (offline cache of the build)
 ```
 
 ## Deploying to GitHub Pages

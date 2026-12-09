@@ -28,6 +28,9 @@ npm run build      # dist/
   stages in `solve.ts` (stage 'groups', then 'colour' warm-started via the highs-js persistent API).
   Never add style rules as hard constraints. Category data: `src/data/aabc.ts`.
 - Keep user-facing messages in `precheck`/`diagnose` in sync with tests in `tests/scheduling.test.ts`.
+- Offline: `build/offline.ts` (Vite plugin, build only) emits the manifest and icons and writes `dist/sw.js`
+  from `build/sw-template.js`, precaching every file in `dist/`. `src/pwa.ts` registers it (production only)
+  and shows an update prompt. No PWA dependency; keep `sw-template.js` plain JS.
 - Routing uses hash history and Vite `base: './'` so the build works under any GitHub Pages sub-path.
 
 ## Data format
