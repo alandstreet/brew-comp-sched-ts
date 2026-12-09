@@ -1,4 +1,4 @@
-# BrewCompSched
+# Brew Comp Scheduler
 
 **▶ Open the app: [alandstreet.github.io/brew-comp-sched-ts](https://alandstreet.github.io/brew-comp-sched-ts/)**
 
@@ -23,7 +23,7 @@ the solver and your data are all kept on the device. To get an app icon and its 
 install it:
 
 - **Chrome / Edge (Windows, Mac, Android):** the install icon in the address bar, or the menu →
-  *Install BrewCompSched*.
+  *Install Brew Comp Scheduler*.
 - **Safari (Mac):** *File → Add to Dock*. **iPhone / iPad:** *Share → Add to Home Screen*.
 
 When a new version is published, the app downloads it in the background and shows *A new
@@ -86,7 +86,9 @@ src/
   pwa.ts              registers the service worker and offers updates
   storage/            IndexedDB and file save/open (File System Access API with download fallback)
   model/              data types, file parsing, demo data
-  pages/              Competitions, People, Beers, Schedule
+  pages/              Entries, Schedule, People, Competitions
+  components/         header, style picker, competition dialog, inline problem panel
+  css/app.css         the only stylesheet (no UI component library)
 tests/                vitest suite (ported from SchedulingServiceTest plus new cases)
 scripts/              one-off export from the old Postgres database
 build/offline.ts      Vite plugin: web app manifest, icons, and dist/sw.js (offline cache of the build)

@@ -1,143 +1,151 @@
 <template>
-  <q-page padding>
-    <div class="row items-center q-mb-md">
-      <div class="text-h4">People</div>
-      <q-space />
-      <q-btn color="primary" icon="add" label="Add Person" @click="showAddDialog = true" />
+  <main>
+    <div class="pagehead">
+      <h1>People</h1>
+      <span class="summary">
+        <b>{{ people.length }}</b> {{ people.length === 1 ? 'person' : 'people' }} ·
+        <b>{{ judgeCount }}</b> judges, <b>{{ bjcpCount }}</b> BJCP · shared by all competitions
+      </span>
+      <div class="actions"><button class="btn" @click="focusAdd">Add person</button></div>
     </div>
 
-    <q-table :rows="sortedPeople" :columns="columns" row-key="personId" :pagination="{ rowsPerPage: 20 }">
-      <template #header="props">
-        <q-tr :props="props">
-          <q-th v-for="col in props.cols" :key="col.name" :props="props">
-            <span class="cursor-pointer" @click="sortBy(col.name)">
-              {{ col.label }}
-              <q-icon v-if="sortColumn === col.name" :name="sortAsc ? 'arrow_upward' : 'arrow_downward'" size="xs" />
-            </span>
-          </q-th>
-          <q-th>Actions</q-th>
-        </q-tr>
-      </template>
-
-      <template #body="props">
-        <q-tr :props="props">
-          <q-td key="name" :props="props">
-            <q-input
-              :model-value="props.row.name"
-              dense
-              borderless
-              style="min-width: 150px"
-              @update:model-value="(v: string | number | null) => store.updatePerson(props.row.personId, { name: String(v ?? '') })"
-              @blur="tidyName(props.row)"
-              @keyup.enter="($event.target as HTMLInputElement).blur()"
-            />
-          </q-td>
-          <q-td key="isJudge" :props="props">
-            <q-toggle
-              :model-value="props.row.isJudge"
-              color="primary"
-              @update:model-value="(v: boolean) => store.updatePerson(props.row.personId, { isJudge: v })"
-            />
-          </q-td>
-          <q-td key="isBjcp" :props="props">
-            <q-toggle
-              :model-value="props.row.isBjcp"
-              color="secondary"
-              :disable="!props.row.isJudge"
-              @update:model-value="(v: boolean) => store.updatePerson(props.row.personId, { isBjcp: v })"
-            />
-          </q-td>
-          <q-td>
-            <q-btn flat round dense icon="delete" color="negative" @click="deletePerson(props.row)" />
-          </q-td>
-        </q-tr>
-      </template>
-    </q-table>
-
-    <q-dialog v-model="showAddDialog">
-      <q-card style="min-width: min(350px, 90vw)">
-        <q-card-section>
-          <div class="text-h6">Add Person</div>
-        </q-card-section>
-
-        <q-card-section class="q-pt-none">
-          <q-input v-model="newPerson.name" label="Name" autofocus @keyup.enter="addPerson" />
-          <q-toggle v-model="newPerson.isJudge" label="Is Judge" class="q-mt-md" />
-          <q-toggle v-model="newPerson.isBjcp" label="Is BJCP Certified" class="q-mt-sm" :disable="!newPerson.isJudge" />
-        </q-card-section>
-
-        <q-card-actions align="right" class="text-primary">
-          <q-btn flat label="Cancel" v-close-popup />
-          <q-btn flat label="Add" :disable="!newPerson.name.trim()" @click="addPerson" />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
-  </q-page>
+    <table class="data" style="max-width: 960px">
+      <colgroup>
+        <col style="width: 30%" />
+        <col style="width: 64px" />
+        <col style="width: 64px" />
+        <col style="width: 26%" />
+        <col />
+        <col style="width: 24px" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th v-for="c in columns" :key="c.key" class="sortable" :class="{ sorted: sortKey === c.key }" @click="sortBy(c.key)">
+            {{ c.label }}<span v-if="sortKey === c.key" class="faint">{{ sortAsc ? ' ↑' : ' ↓' }}</span>
+          </th>
+          <th><span class="sr-only">Delete</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="p in sorted" :key="p.personId">
+          <td>
+            <input :value="p.name" class="inline" :aria-label="`Name of ${p.name}`" @change="rename(p, ($event.target as HTMLInputElement).value)" @keyup.enter="blur" />
+          </td>
+          <td>
+            <button class="tick" :class="{ off: !p.isJudge }" :aria-pressed="p.isJudge" :aria-label="`${p.name} is a judge`" @click="store.updatePerson(p.personId, { isJudge: !p.isJudge })">✓</button>
+          </td>
+          <td>
+            <button v-if="p.isJudge" class="tick" :class="{ off: !p.isBjcp }" :aria-pressed="p.isBjcp" :aria-label="`${p.name} is BJCP certified`" @click="store.updatePerson(p.personId, { isBjcp: !p.isBjcp })">✓</button>
+          </td>
+          <td>
+            <template v-if="entries(p.personId)">
+              <span class="bar" :style="{ width: `${(entries(p.personId) / maxEntries) * 90}px` }"></span>{{ entries(p.personId) }}
+            </template>
+            <span v-else class="faint">–</span>
+          </td>
+          <td class="muted">{{ officialIn(p.personId) || '–' }}</td>
+          <td><button class="x hover-only" :aria-label="`Delete ${p.name}`" title="Delete person" @click="remove(p)">×</button></td>
+        </tr>
+      </tbody>
+      <tbody>
+        <tr class="addrow">
+          <td><input ref="addName" v-model="draft.name" class="inline" placeholder="New person's name" aria-label="New person's name" @keyup.enter="add" /></td>
+          <td><button class="tick" :class="{ off: !draft.isJudge }" :aria-pressed="draft.isJudge" aria-label="New person is a judge" @click="draft.isJudge = !draft.isJudge">✓</button></td>
+          <td><button v-if="draft.isJudge" class="tick" :class="{ off: !draft.isBjcp }" :aria-pressed="draft.isBjcp" aria-label="New person is BJCP certified" @click="draft.isBjcp = !draft.isBjcp">✓</button></td>
+          <td colspan="3"><button class="btn" :disabled="!draft.name.trim()" @click="add">Add</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="faint" style="margin-top: 14px">Click ✓ cells to change judge and BJCP status. Entries counts are for {{ comp ? comp.name : 'the open competition' }}.</p>
+  </main>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useQuasar } from 'quasar';
+import { computed, nextTick, ref } from 'vue';
 import { useDataStore } from 'src/stores/data';
+import { confirm } from 'src/composables/confirm';
+import { say } from 'src/composables/status';
 import type { Person } from 'src/model/types';
 
-const $q = useQuasar();
 const store = useDataStore();
+const comp = computed(() => store.selectedCompetition);
+const people = computed(() => store.people);
+const judgeCount = computed(() => people.value.filter((p) => p.isJudge).length);
+const bjcpCount = computed(() => people.value.filter((p) => p.isJudge && p.isBjcp).length);
 
-const showAddDialog = ref(false);
-const sortColumn = ref('name');
-const sortAsc = ref(true);
-const newPerson = ref({ name: '', isJudge: false, isBjcp: false });
+const entryCounts = computed(() => {
+  const m = new Map<string, number>();
+  if (comp.value) for (const b of store.beersFor(comp.value.competitionId)) m.set(b.brewerId, (m.get(b.brewerId) ?? 0) + 1);
+  return m;
+});
+const entries = (id: string) => entryCounts.value.get(id) ?? 0;
+const maxEntries = computed(() => Math.max(1, ...entryCounts.value.values()));
+const officialIn = (id: string) =>
+  [...store.competitions]
+    .filter((c) => c.officialIds.includes(id))
+    .sort((a, b) => b.competitionDate.localeCompare(a.competitionDate))
+    .map((c) => c.name)
+    .join(', ');
 
 const columns = [
-  { name: 'name', label: 'Name', field: 'name', align: 'left' as const },
-  { name: 'isJudge', label: 'Judge', field: 'isJudge', align: 'center' as const },
-  { name: 'isBjcp', label: 'BJCP', field: 'isBjcp', align: 'center' as const },
+  { key: 'name', label: 'Name' },
+  { key: 'judge', label: 'Judge' },
+  { key: 'bjcp', label: 'BJCP' },
+  { key: 'entries', label: 'Entries in this competition' },
+  { key: 'official', label: 'Official in' },
 ];
-
-const sortedPeople = computed(() =>
-  [...store.people].sort((a, b) => {
-    const aVal = a[sortColumn.value as keyof Person];
-    const bVal = b[sortColumn.value as keyof Person];
-    let cmp = 0;
-    if (typeof aVal === 'string' && typeof bVal === 'string') cmp = aVal.localeCompare(bVal);
-    else if (typeof aVal === 'boolean' && typeof bVal === 'boolean') cmp = Number(aVal) - Number(bVal);
-    return sortAsc.value ? cmp : -cmp;
+const sortKey = ref('name');
+const sortAsc = ref(true);
+function sortBy(key: string) {
+  if (sortKey.value === key) sortAsc.value = !sortAsc.value;
+  else {
+    sortKey.value = key;
+    sortAsc.value = key === 'name' || key === 'official';
+  }
+}
+const value = (p: Person): string | number => {
+  switch (sortKey.value) {
+    case 'judge': return Number(p.isJudge);
+    case 'bjcp': return Number(p.isBjcp);
+    case 'entries': return entries(p.personId);
+    case 'official': return officialIn(p.personId);
+    default: return p.name.toLowerCase();
+  }
+};
+const sorted = computed(() =>
+  [...people.value].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+    return (sortAsc.value ? c : -c) || a.name.localeCompare(b.name);
   })
 );
 
-function sortBy(column: string) {
-  if (sortColumn.value === column) sortAsc.value = !sortAsc.value;
-  else {
-    sortColumn.value = column;
-    sortAsc.value = true;
-  }
+const blur = (e: Event) => (e.target as HTMLElement).blur();
+function rename(p: Person, name: string) {
+  const trimmed = name.trim();
+  if (trimmed && trimmed !== p.name) store.updatePerson(p.personId, { name: trimmed });
+}
+async function remove(p: Person) {
+  const ok = await confirm({ title: 'Delete person', message: `Delete ${p.name}?`, okLabel: 'Delete', danger: true });
+  if (!ok) return;
+  const reason = store.deletePerson(p.personId);
+  say(reason ? `Can't delete ${p.name}. ${reason}` : `Deleted ${p.name}`, reason ? 'bad' : 'info', reason ? 8000 : 5000);
 }
 
-function addPerson() {
-  const name = newPerson.value.name.trim();
+const addName = ref<HTMLInputElement | null>(null);
+const draft = ref({ name: '', isJudge: false, isBjcp: false });
+async function focusAdd() {
+  await nextTick();
+  addName.value?.scrollIntoView({ block: 'center' });
+  addName.value?.focus();
+}
+function add() {
+  const name = draft.value.name.trim();
   if (!name) return;
-  store.addPerson({ ...newPerson.value, name });
-  showAddDialog.value = false;
-  newPerson.value = { name: '', isJudge: false, isBjcp: false };
-  $q.notify({ type: 'positive', message: 'Person added' });
-}
-
-function tidyName(person: Person) {
-  const trimmed = person.name.trim();
-  if (trimmed !== person.name || !trimmed) store.updatePerson(person.personId, { name: trimmed || 'Unnamed' });
-}
-
-function deletePerson(person: Person) {
-  $q.dialog({
-    title: 'Confirm',
-    message: `Delete ${person.name}?`,
-    cancel: true,
-    ok: { label: 'Delete', color: 'negative' },
-  }).onOk(() => {
-    const reason = store.deletePerson(person.personId);
-    if (reason) $q.notify({ type: 'warning', message: `Can't delete ${person.name}. ${reason}`, timeout: 5000 });
-    else $q.notify({ type: 'positive', message: 'Person deleted' });
-  });
+  store.addPerson({ ...draft.value, name });
+  say(`Added ${name}`, 'good');
+  draft.value = { name: '', isJudge: draft.value.isJudge, isBjcp: false };
+  focusAdd();
 }
 </script>

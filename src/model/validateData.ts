@@ -12,9 +12,9 @@ import {
  * Normalises optional fields so older or hand-edited files still load.
  */
 export function parseAppData(raw: unknown): AppData {
-  if (!raw || typeof raw !== 'object') throw new Error('The file is not valid BrewCompSched data.');
+  if (!raw || typeof raw !== 'object') throw new Error('The file is not valid Brew Comp Scheduler data.');
   const d = raw as Record<string, unknown>;
-  if (d.format !== DATA_FORMAT) throw new Error('The file is not a BrewCompSched data file.');
+  if (d.format !== DATA_FORMAT) throw new Error('The file is not a Brew Comp Scheduler data file.');
   if (typeof d.version !== 'number' || d.version > DATA_VERSION) {
     throw new Error(`Unsupported file version ${String(d.version)}. This app reads version ${DATA_VERSION}.`);
   }
@@ -43,6 +43,7 @@ export function parseAppData(raw: unknown): AppData {
     maxBeersPerTable: num(c.maxBeersPerTable, DEFAULT_MAX_BEERS_PER_TABLE),
     tableBeerSpread: num(c.tableBeerSpread, DEFAULT_TABLE_BEER_SPREAD),
     groupByCategory: c.groupByCategory === true,
+    ...(typeof c.scheduledAt === 'string' ? { scheduledAt: c.scheduledAt } : {}),
     officialIds: strArr(c.officialIds),
   }));
   const beers = (d.beers as Record<string, unknown>[]).map((b) => ({

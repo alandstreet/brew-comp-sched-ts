@@ -39,10 +39,13 @@ export const useDataStore = defineStore('data', () => {
   const fileName = ref<string | null>(null);
   const fileHandle = ref<FsFileHandle | null>(null);
   const lastFileJson = ref<string | null>(null);
+  const fileSavedAt = ref<Date | null>(null);
   const currentJson = ref<string>('');
   const hasUnsavedFileChanges = computed(() => lastFileJson.value !== null && currentJson.value !== lastFileJson.value);
 
   // ---------- persistence ----------
+
+  let lastPersisted = '';
 
   async function init() {
     try {
@@ -53,23 +56,26 @@ export const useDataStore = defineStore('data', () => {
       storageError.value = e instanceof Error ? e.message : String(e);
     }
     currentJson.value = serialise(data.value);
+    lastPersisted = currentJson.value;
     ensureSelection();
     loaded.value = true;
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    watch(
-      data,
-      () => {
-        clearTimeout(timer);
-        timer = setTimeout(persist, 250);
-      },
-      { deep: true }
-    );
+    // Write as soon as anything changes. A delay here loses the last change if the tab is
+    // closed or reloaded straight after it. Changes made in the same tick are written once
+    // (the watcher is batched), and the document is only a few KB.
+    watch(data, persist, { deep: true });
     watch(selectedCompetitionId, (id) => idbSet(SELECTED_KEY, id).catch(() => undefined));
+    // Belt and braces for closing the tab mid-write.
+    window.addEventListener('pagehide', () => void persist());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void persist();
+    });
   }
 
   async function persist() {
     const json = serialise(data.value);
+    if (json === lastPersisted) return;
+    lastPersisted = json;
     currentJson.value = json;
     try {
       // Store a plain copy: IndexedDB cannot clone Vue's reactive proxies.
@@ -98,6 +104,7 @@ export const useDataStore = defineStore('data', () => {
     fileHandle.value = result.handle ? markRaw(result.handle) : null;
     lastFileJson.value = serialise(data.value);
     currentJson.value = lastFileJson.value;
+    fileSavedAt.value = new Date();
     return result.name;
   }
 
@@ -110,6 +117,7 @@ export const useDataStore = defineStore('data', () => {
     fileHandle.value = result.handle ? markRaw(result.handle) : null;
     lastFileJson.value = serialise(data.value);
     currentJson.value = lastFileJson.value;
+    fileSavedAt.value = null;
     return result.name;
   }
 
@@ -266,8 +274,14 @@ export const useDataStore = defineStore('data', () => {
     };
   }
 
-  /** Replaces a competition's schedule (tables, judges and beer placements). */
-  function applySchedule(competitionId: string, tables: TableAssignment[]) {
+  /**
+   * Replaces a competition's schedule (tables, judges and beer placements).
+   * fromSolver: a freshly generated schedule (records when); manual moves pass false.
+   */
+  function applySchedule(competitionId: string, tables: TableAssignment[], fromSolver = false) {
+    const competition = data.value.competitions.find((c) => c.competitionId === competitionId);
+    if (competition && fromSolver) competition.scheduledAt = new Date().toISOString();
+    if (competition && tables.length === 0) delete competition.scheduledAt;
     data.value.tables = [
       ...data.value.tables.filter((t) => t.competitionId !== competitionId),
       ...tables.map((t) => ({
@@ -293,6 +307,7 @@ export const useDataStore = defineStore('data', () => {
     storageError,
     selectedCompetitionId,
     fileName,
+    fileSavedAt,
     hasUnsavedFileChanges,
     isEmpty,
     // lifecycle & files

@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Overview
 
-BrewCompSched is a browser-only Vue 3 + Quasar app (Vite, TypeScript, Pinia) for scheduling
+Brew Comp Scheduler (repo/package name brewcompsched) is a browser-only Vue 3 app (Vite, TypeScript, Pinia) for scheduling
 homebrew competition judging. There is no backend. It is deployed as a static site to GitHub Pages.
 
 ## Commands
@@ -32,6 +32,16 @@ npm run build      # dist/
   from `build/sw-template.js`, precaching every file in `dist/`. `src/pwa.ts` registers it (production only)
   and shows an update prompt. No PWA dependency; keep `sw-template.js` plain JS.
 - Routing uses hash history and Vite `base: './'` so the build works under any GitHub Pages sub-path.
+
+## Front end
+
+- No UI component library. Native elements (table, select, checkbox, `<dialog>`) plus a few components in
+  `src/components/`; one stylesheet, `src/css/app.css`.
+- Design rule (Tufte): every mark shows state or data. No cards, shadows, icons or decorative colour. Colour only for
+  beer colour (`src/data/srm.ts`, BJCP SRM ranges; styles without a fixed colour get no swatch), clickable/selected
+  (accent), warnings and problems. Problems appear inline (`ProblemPanel`), not in pop-ups; transient messages go to the
+  header status line (`composables/status.ts`). Confirmations use `composables/confirm.ts`.
+- Each page starts with a one-line summary of the state in numbers; keep it accurate when adding features.
 
 ## Data format
 

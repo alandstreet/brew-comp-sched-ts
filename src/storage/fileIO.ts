@@ -30,7 +30,7 @@ interface FsWindow {
 }
 
 const PICKER_TYPES: PickerType[] = [
-  { description: 'BrewCompSched data', accept: { 'application/json': ['.json'] } },
+  { description: 'Brew Comp Scheduler data', accept: { 'application/json': ['.json'] } },
 ];
 
 const fsWindow = (): FsWindow => window as unknown as FsWindow;
@@ -45,7 +45,7 @@ function isAbort(e: unknown): boolean {
 export function suggestedFileName(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `brewcompsched-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  return `brew-comp-scheduler-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
 export function serialise(data: AppData): string {

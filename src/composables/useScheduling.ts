@@ -1,42 +1,60 @@
-import { ref } from 'vue';
-import { useQuasar } from 'quasar';
+/**
+ * Generating schedules and validating manual moves, shared by the Entries and Schedule pages.
+ * Problems are kept per competition and shown inline on the page, never in a pop-up.
+ */
+import { reactive, ref } from 'vue';
 import { useDataStore } from 'src/stores/data';
 import { requestSchedule } from 'src/scheduling/client';
 import { validateSchedule } from 'src/scheduling/validate';
 import type { TableAssignment } from 'src/scheduling/types';
+import { JUDGES_PER_TABLE } from 'src/model/types';
 import { errorMessage } from 'src/utils/format';
+import { say } from './status';
 
-/** Generating schedules and validating manual moves, shared by the Beers and Schedule pages. */
+export interface Problem {
+  head: string;
+  details: string[];
+  at: Date;
+  /** For "not enough judges": the smallest max-per-table that would work with the judges available. */
+  suggestMaxPerTable?: number;
+}
+
+/** Last failed run per competition (cleared by a successful run). Not persisted. */
+export const scheduleProblems = reactive(new Map<string, Problem>());
+/** Last rejected manual move per competition. */
+export const moveProblems = reactive(new Map<string, Problem>());
+export const rescheduling = ref(false);
+
 export function useScheduling() {
-  const $q = useQuasar();
   const store = useDataStore();
 
-  const rescheduling = ref(false);
-  const showError = ref(false);
-  const errorTitle = ref('Scheduling Failed');
-  const errorMessageText = ref('');
-  const errorDiagnostics = ref<string[]>([]);
-
-  function showProblem(title: string, message: string, diagnostics: string[]) {
-    errorTitle.value = title;
-    errorMessageText.value = message;
-    errorDiagnostics.value = diagnostics;
-    showError.value = true;
-  }
-
   async function reschedule(competitionId: string) {
-    if (!competitionId) return;
+    if (!competitionId || rescheduling.value) return;
     rescheduling.value = true;
+    moveProblems.delete(competitionId);
     try {
-      const response = await requestSchedule(store.scheduleRequestFor(competitionId));
+      const request = store.scheduleRequestFor(competitionId);
+      const response = await requestSchedule(request);
       if (!response.success) {
-        showProblem('Scheduling Failed', response.message ?? 'Could not generate a valid schedule.', response.diagnostics);
+        const judges = request.people.filter((p) => p.isJudge).length;
+        const tables = Math.floor(judges / JUDGES_PER_TABLE);
+        const suggest =
+          response.message?.startsWith('Not enough judges') && tables > 0
+            ? Math.ceil(request.beers.length / tables)
+            : undefined;
+        scheduleProblems.set(competitionId, {
+          head: response.message ?? 'Could not generate a valid schedule.',
+          details: response.diagnostics,
+          at: new Date(),
+          suggestMaxPerTable: suggest,
+        });
         return;
       }
-      store.applySchedule(competitionId, response.tables);
-      $q.notify({ type: 'positive', message: response.message ?? 'Schedule created', timeout: 3000 });
+      scheduleProblems.delete(competitionId);
+      store.applySchedule(competitionId, response.tables, true);
+      say(response.message ?? 'Schedule created', 'good');
     } catch (e) {
-      showProblem('Scheduling Failed', `The solver failed: ${errorMessage(e)}`, []);
+      scheduleProblems.set(competitionId, { head: `The solver failed: ${errorMessage(e)}`, details: [], at: new Date() });
     } finally {
       rescheduling.value = false;
     }
@@ -51,7 +69,7 @@ export function useScheduling() {
     const stored = store.beersFor(competitionId).find((b) => b.beerId === beerId);
     if (!competition || !to || !stored || from === to) return false;
 
-    // A beer added after scheduling is not on any table yet; it can be placed directly.
+    // An entry added after scheduling is not on any table yet; it can be placed directly.
     if (from) from.beers = from.beers.filter((b) => b.beerId !== beerId);
     to.beers.push({
       beerId,
@@ -67,21 +85,18 @@ export function useScheduling() {
       tableBeerSpread: competition.tableBeerSpread,
     });
     if (problems.length > 0) {
-      showProblem('Move Not Allowed', 'Schedule is not valid.', problems);
+      moveProblems.set(competitionId, {
+        head: `Can't move #${stored.number} ${stored.name} to ${to.tableName}: the schedule would break the rules.`,
+        details: problems,
+        at: new Date(),
+      });
       return false;
     }
+    moveProblems.delete(competitionId);
     store.applySchedule(competitionId, tables);
-    $q.notify({ type: 'positive', message: `Beer moved to ${to.tableName}`, timeout: 1500 });
+    say(`#${stored.number} moved to ${to.tableName}`, 'good');
     return true;
   }
 
-  return {
-    rescheduling,
-    reschedule,
-    moveBeer,
-    showError,
-    errorTitle,
-    errorMessage: errorMessageText,
-    errorDiagnostics,
-  };
+  return { rescheduling, reschedule, moveBeer };
 }
