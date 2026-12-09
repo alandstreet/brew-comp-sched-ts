@@ -1,5 +1,7 @@
 # BrewCompSched
 
+**▶ Open the app: [alandstreet.github.io/brew-comp-sched-ts](https://alandstreet.github.io/brew-comp-sched-ts/)**
+
 Schedules judges and beers onto tables for homebrew competitions. It runs entirely in the
 browser: there is no server or database to install.
 
