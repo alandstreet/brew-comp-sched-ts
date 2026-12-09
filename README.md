@@ -23,6 +23,21 @@ This is a browser-only rewrite of the original Kotlin/Quarkus + Postgres + OR-To
 5. Beer counts across tables differ by no more than the *table beer spread* (default 2).
 6. Preferably one BJCP judge per table (optimised, not required).
 
+**AABC Categories** (checkbox next to Reschedule, saved per competition) sets the style
+preference. Like the BJCP preference it never makes a schedule impossible; it only chooses
+between valid schedules.
+
+- **Ticked:** keep each [AABC 2025 category](https://aabc.asn.au/docs/AABC2025CategoriesandStyleslist.pdf)
+  on one table where possible. When categories must share a table, mix those closest in
+  colour/strength. The success message lists any categories that had to be split.
+- **Unticked:** give each table a range of styles (avoid repeating a category at one table).
+
+Grouping is solved in two stages: first the judge balance and fewest category splits (solved
+to optimality), then up to 6 seconds improving the colour/strength mix from that starting
+point. BJCP styles map to AABC categories in `src/data/aabc.ts`, which also holds the
+colour/strength scale (1–10) per category; adjust it there. Local styles X1–X4 are not in the
+AABC list and are placed by closest style (noted in that file).
+
 The model uses as few tables as the beers need. Only people listed as **officials** of a
 competition and marked as **judges** are seated. If no schedule is possible, the app lists
 likely causes (for example a judge who brewed too many of the entries).
