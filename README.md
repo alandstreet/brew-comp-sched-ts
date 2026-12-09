@@ -1,0 +1,105 @@
+# BrewCompSched
+
+Schedules judges and beers onto tables for homebrew competitions. It runs entirely in the
+browser: there is no server or database to install.
+
+- **Multiple competitions**, each with its own officials, beers, settings and schedule.
+- **Automatic scheduling** with the [HiGHS](https://highs.dev) optimisation solver, compiled
+  to WebAssembly and run in a Web Worker so the page stays responsive.
+- **Manual adjustments**: move a beer to another table on the Beers page; the move is checked
+  against the same rules as the solver.
+- **Your data stays local.** It is saved automatically in the browser (IndexedDB). Use
+  **Save** to keep a copy as a `.json` file, or to move data between computers, and **Open**
+  to restore it.
+
+This is a browser-only rewrite of the original Kotlin/Quarkus + Postgres + OR-Tools version.
+
+## Scheduling rules
+
+1. Every beer is judged at exactly one table.
+2. Each table has exactly 2 judges; spare judges sit out.
+3. A table has between 1 and *max beers per table* beers (default 6, set per competition).
+4. Judges never judge a beer they brewed.
+5. Beer counts across tables differ by no more than the *table beer spread* (default 2).
+6. Preferably one BJCP judge per table (optimised, not required).
+
+The model uses as few tables as the beers need. Only people listed as **officials** of a
+competition and marked as **judges** are seated. If no schedule is possible, the app lists
+likely causes (for example a judge who brewed too many of the entries).
+
+## Development
+
+Requires Node 20 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:9000
+npm test           # solver and validation tests (runs HiGHS in Node)
+npm run typecheck  # vue-tsc
+npm run build      # static site in dist/
+```
+
+### Layout
+
+```
+src/
+  scheduling/
+    model.ts          MILP model (port of the OR-Tools CP-SAT model), LP writer, diagnostics
+    solve.ts          precheck → build → solve → extract → validate
+    validate.ts       rule checks for manual edits and solver results
+    solver.worker.ts  loads highs-js (WASM) in a Web Worker
+    client.ts         promise API for the worker
+  stores/data.ts      Pinia store: all app data, IndexedDB autosave, file save/open
+  storage/            IndexedDB and file save/open (File System Access API with download fallback)
+  model/              data types, file parsing, demo data
+  pages/              Competitions, People, Beers, Schedule
+tests/                vitest suite (ported from SchedulingServiceTest plus new cases)
+scripts/              one-off export from the old Postgres database
+```
+
+## Deploying to GitHub Pages
+
+1. Push this project to a public GitHub repository, on the `main` branch.
+2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Each push to `main` runs `.github/workflows/deploy.yml`, which tests, builds and publishes
+   `dist/`. The site appears at `https://<user>.github.io/<repo>/`.
+
+The build uses relative paths and hash URLs (`/#/beers`), so it works under any repository
+name without extra configuration. Commit `package-lock.json` after your first `npm install`
+so CI builds are reproducible.
+
+## Moving data from the old Postgres version
+
+```bash
+psql -At -h localhost -U postgres -d brewcompsched \
+  -f scripts/export-from-postgres.sql > brewcompsched.json
+```
+
+Then click **Open** in the app and choose `brewcompsched.json`. If the old database runs in
+Docker, pipe the script in with `docker exec -i <container> psql -At -U postgres -d brewcompsched < scripts/export-from-postgres.sql`.
+
+## Data file format
+
+A single JSON document:
+
+```json
+{
+  "format": "brewcompsched",
+  "version": 1,
+  "people":       [{ "personId", "name", "isJudge", "isBjcp" }],
+  "competitions": [{ "competitionId", "name", "competitionDate", "location",
+                     "maxBeersPerTable", "tableBeerSpread", "officialIds": [] }],
+  "beers":        [{ "beerId", "competitionId", "name", "brewerId", "bjcpClass",
+                     "number", "received", "score", "tableId" }],
+  "tables":       [{ "tableId", "competitionId", "name", "judgeIds": [] }]
+}
+```
+
+People are shared across competitions; everything else belongs to one competition.
+
+## Browser notes
+
+- In Chrome and Edge, **Save** writes back to the file you opened or last saved, and
+  **Save as…** picks a new file. Firefox and Safari download a new copy on each save.
+- Browser storage is per browser and per device, and can be cleared by the browser (Safari
+  may remove it after a period without visits). Save to a file for anything you want to keep.
