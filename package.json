@@ -2,6 +2,7 @@
   "name": "brewcompsched",
   "version": "2.0.0",
   "description": "Brewing competition scheduler that runs entirely in the browser",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

@@ -138,3 +138,8 @@ People are shared across competitions; everything else belongs to one competitio
   **Save as…** picks a new file. Firefox and Safari download a new copy on each save.
 - Browser storage is per browser and per device, and can be cleared by the browser (Safari
   may remove it after a period without visits). Save to a file for anything you want to keep.
+
+## License
+
+[MIT](LICENSE). The bundled [HiGHS](https://highs.dev) solver (via
+[highs-js](https://github.com/lovasoa/highs-js)) is also MIT-licensed.
